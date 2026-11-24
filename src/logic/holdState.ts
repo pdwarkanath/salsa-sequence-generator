@@ -50,10 +50,6 @@ export function stateFromVariation(move: Move, entryState: HoldState = []): Hold
   }))
 }
 
-function isSingleConnection(state: HoldState): boolean {
-  return state.length === 1
-}
-
 function samePair(a: HandConnection, b: HandConnection): boolean {
   return a.leaderHand === b.leaderHand && a.followerHand === b.followerHand
 }

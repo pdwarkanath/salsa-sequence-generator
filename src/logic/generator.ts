@@ -1,4 +1,4 @@
-import type { GeneratedSection, Move } from '../types/dance'
+import type { GeneratedSection } from '../types/dance'
 import { getMoves } from '../data/moves'
 import { START_HOLD } from './holdState'
 import { roundToPhrase } from './phrases'

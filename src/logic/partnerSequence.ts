@@ -1,5 +1,5 @@
 import type { HoldState, Move } from '../types/dance'
-import { canMoveToState, describeState, START_HOLD } from './holdState'
+import { canMoveToState, describeState } from './holdState'
 import { BEATS_PER_MOVE } from './phrases'
 import { pickMove } from './moveSelection'
 import { asStatefulMove } from './statefulMove'
@@ -61,7 +61,9 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
     }
 
     candidates = requireCandidates(candidates, state)
-    const next = resolvingExit ? candidates[Math.floor(Math.random() * candidates.length)] : pickMove(candidates, previous)
+    const next: Move = resolvingExit
+      ? candidates[Math.floor(Math.random() * candidates.length)]
+      : pickMove(candidates, previous)
     moves.push(next)
     state = next.exitState ?? []
     previous = next
@@ -94,7 +96,7 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
   while (moves.length < phraseCount - 1) {
     const source = requiredExit?.length ? requiredExit : middlePool
     const candidates = requireCandidates(compatibleMoves(source, state), state)
-    const next = requiredExit?.length
+    const next: Move = requiredExit?.length
       ? candidates[Math.floor(Math.random() * candidates.length)]
       : pickMove(candidates, previous)
     moves.push(next)
