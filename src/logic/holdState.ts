@@ -54,16 +54,40 @@ function samePair(a: HandConnection, b: HandConnection): boolean {
   return a.leaderHand === b.leaderHand && a.followerHand === b.followerHand
 }
 
+function isStraightOpenConnection(connection: HandConnection): boolean {
+  return (
+    (connection.leaderHand === 'left' && connection.followerHand === 'right') ||
+    (connection.leaderHand === 'right' && connection.followerHand === 'left')
+  )
+}
+
+function isTwoHandStraight(state: HoldState): boolean {
+  return state.length === 2 &&
+    state.some((connection) => connection.leaderHand === 'left' && connection.followerHand === 'right') &&
+    state.some((connection) => connection.leaderHand === 'right' && connection.followerHand === 'left')
+}
+
+function isTwoHandCross(state: HoldState): boolean {
+  return state.length === 2 &&
+    state.some((connection) => connection.leaderHand === 'left' && connection.followerHand === 'left') &&
+    state.some((connection) => connection.leaderHand === 'right' && connection.followerHand === 'right')
+}
+
+function isSameCrossConnection(a: HoldState, b: HoldState): boolean {
+  return isCrossHoldState(a) && isCrossHoldState(b) && samePair(a[0], b[0])
+}
+
 /**
  * Conservative MVP transition rules:
  * - From the starting two-hand straight hold, allow only straight two-hand
  *   states or either of the two open connections (LL-FR / LR-FL).
  * - A one-hand hold persists; its hand may move up/down.
- * - A cross hold is only entered by moves explicitly known to create it.
- * - From a two-hand straight hold, dropping one hand is allowed, but changing
- *   the remaining hand's pairing is not.
- * - A move's hand-down cross variation is treated as a cross-hold result only
- *   for the known cross-hold-producing moves.
+ * - An open straight hold may switch between LL-FR and LR-FL.
+ * - A cross hold is only entered by a hand-down variation of one of the four
+ *   leader/follower straight turns.
+ * - An existing cross hold can only be preserved with the exact same pairing;
+ *   cross-to-cross swaps are deliberately not modelled.
+ * - Comb restores both hands in the straight, hands-down position.
  *
  * This is deliberately conservative. Add explicit move transition rules as
  * more choreography mechanics are confirmed.
@@ -83,6 +107,16 @@ export function canMoveToState(
 
   // Shine steps are only valid while disconnected.
   if (move.baseMove.category === 'shine') return current.length === 0 && next.length === 0
+
+  // Two-hand crossed variations are valid outcomes of two-hand moves. They
+  // must be followed by the move's configured turn/Flick exit.
+  if (
+    isTwoHandStraight(current) &&
+    isTwoHandCross(next) &&
+    move.moveVariation.handConnection === 'both_cross'
+  ) {
+    return true
+  }
 
   // Initial position: two hands, straight, down. Allow the confirmed two-hand
   // up turn variations as well as open one-hand holds.
@@ -107,6 +141,18 @@ export function canMoveToState(
     return allowed.some((state) => statesEqual(state, next))
   }
 
+  // From one straight/open connection, the leader may release that hand
+  // and connect with the other straight pairing. This is not a cross hold:
+  // LL-FR <-> LR-FL is a valid open-hold change.
+  if (
+    current.length === 1 &&
+    next.length === 1 &&
+    isStraightOpenConnection(current[0]) &&
+    isStraightOpenConnection(next[0])
+  ) {
+    return true
+  }
+
   // Same hold can persist; only the position may change.
   if (current.length === next.length && current.length > 0) {
     const sameConnections = current.every((connection) =>
@@ -126,21 +172,35 @@ export function canMoveToState(
     if (wasConnected && isStraightPair) return true
   }
 
-  // Straight one-hand variations of Walkthrough, Cross-body lead, and Inside
-  // turn simply retain their straight hold. Their crossed one-hand variations
-  // create a cross hold and therefore carry a Comb exit in the move catalogue.
+  // Only the four straight turns can create a cross hold, and only from
+  // an existing one-hand straight/open connection. Walkthrough, Inside turn,
+  // and Cross-body lead must preserve the current connection instead.
   const createsCrossHold = [
-    'walkthrough',
+    'leader-left-turn',
     'leader-right-turn',
-    'cross-body-lead',
-    'inside-turn',
+    'follower-left-turn',
+    'follower-right-turn',
   ].includes(move.baseMove.id)
-  const isCrossHold = next.length === 1 &&
-    ((next[0].leaderHand === 'left' && next[0].followerHand === 'left') ||
-     (next[0].leaderHand === 'right' && next[0].followerHand === 'right'))
+  const isCrossHold = isCrossHoldState(next)
 
   if (createsCrossHold && isCrossHold && next[0].position === 'down') {
-    return current.length > 0
+    return current.length === 1 && isStraightOpenConnection(current[0])
+  }
+
+  // A move may continue an existing cross hold only by preserving the exact
+  // same leader/follower hand pair. Cross-to-cross swaps are not modelled.
+  if (isCrossHoldState(current) && isSameCrossConnection(current, next)) {
+    return true
+  }
+
+  // Flick can resolve a two-hand crossed hold into a one-hand straight hold.
+  if (
+    move.baseMove.id === 'flick-exit' &&
+    isTwoHandCross(current) &&
+    next.length === 1 &&
+    isStraightOpenConnection(next[0])
+  ) {
+    return true
   }
 
   // Comb exits a one-hand cross hold and restores both hands in the

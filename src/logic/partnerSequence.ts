@@ -1,5 +1,5 @@
 import type { HoldState, Move } from '../types/dance'
-import { canMoveToState, describeState } from './holdState'
+import { canMoveToState, describeState, isCrossHoldState } from './holdState'
 import { BEATS_PER_MOVE } from './phrases'
 import { pickMove } from './moveSelection'
 import { asStatefulMove } from './statefulMove'
@@ -20,12 +20,28 @@ function requireCandidates(candidates: Move[], state: HoldState): Move[] {
   )
 }
 
+function sameCrossConnection(a: HoldState, b: HoldState): boolean {
+  return isCrossHoldState(a) && isCrossHoldState(b) &&
+    a[0].leaderHand === b[0].leaderHand &&
+    a[0].followerHand === b[0].followerHand
+}
+
+function updateCrossHoldCount(
+  previousState: HoldState,
+  nextState: HoldState,
+  currentCount: number,
+): number {
+  if (!isCrossHoldState(nextState)) return 0
+  return sameCrossConnection(previousState, nextState) ? currentCount + 1 : 1
+}
+
 export function buildPartnerSequence(beats: number, partnerPool: Move[]): PartnerSequence {
   const phraseCount = Math.ceil(beats / BEATS_PER_MOVE)
   const moves: Move[] = []
   let state: HoldState = []
   let previous: Move | undefined
   let requiredExit: Move[] | undefined
+  let crossHoldMoveCount = 0
 
   const forwardBasic = partnerPool.find((move) => move.baseMove.id === 'forward-basic')
   const leave = partnerPool.find((move) => move.baseMove.id === 'leave')
@@ -53,6 +69,22 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
     const source = resolvingExit ? requiredExit! : middlePool
     let candidates = compatibleMoves(source, state)
 
+    // A cross hold may be continued, but never by changing its exact hand
+    // pairing. Once three moves have been danced in that same cross hold,
+    // only a move that leaves the cross hold (currently Comb) is permitted.
+    if (!resolvingExit && crossHoldMoveCount >= 3) {
+      candidates = candidates.filter((move) => !isCrossHoldState(move.exitState ?? []))
+    }
+
+    // If a cross hold would leave too little room for both recovery and Leave,
+    // don't select a move that continues/enters that cross hold.
+    const slotsAfterThisMove = phraseCount - (moves.length + 1)
+    if (!resolvingExit && slotsAfterThisMove < 2) {
+      candidates = candidates.filter((move) =>
+        !isCrossHoldState(move.exitState ?? []) && !move.exitOptions?.length,
+      )
+    }
+
     if (!resolvingExit && previous) {
       const withoutRepeat = candidates.filter(
         (move) => move.baseMove.id !== previous?.baseMove.id,
@@ -64,48 +96,51 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
     const next: Move = resolvingExit
       ? candidates[Math.floor(Math.random() * candidates.length)]
       : pickMove(candidates, previous)
+
+    const previousState = state
     moves.push(next)
     state = next.exitState ?? []
+    crossHoldMoveCount = updateCrossHoldCount(previousState, state, crossHoldMoveCount)
     previous = next
-    requiredExit = resolvingExit ? undefined : next.exitOptions
+
+    // Comb is an optional recovery while the cross-hold limit has not been
+    // reached. Other move exits (notably two-hand turn exits) remain mandatory.
+    requiredExit = resolvingExit || isCrossHoldState(state)
+      ? undefined
+      : next.exitOptions
   }
 
-  // Resolve a required exit before leaving partner work, if a phrase remains.
+  // If the section has room, recover from a cross hold before leaving partner
+  // work. This also guarantees the three-move limit at the section boundary.
+  if (isCrossHoldState(state) && moves.length < phraseCount - 1) {
+    const combCandidates = compatibleMoves(
+      middlePool.filter((move) => move.baseMove.id === 'comb'),
+      state,
+    )
+    if (combCandidates.length) {
+      const comb = combCandidates[0]
+      moves.push(comb)
+      state = comb.exitState ?? []
+      crossHoldMoveCount = 0
+      previous = comb
+    }
+  }
+
+  // Resolve a mandatory two-hand exit before leaving partner work, if a phrase remains.
   if (requiredExit?.length && moves.length < phraseCount - 1) {
     const exits = compatibleMoves(requiredExit, state)
     if (exits.length) {
       const exit = exits[Math.floor(Math.random() * exits.length)]
       moves.push(exit)
       state = exit.exitState ?? []
+      crossHoldMoveCount = updateCrossHoldCount([], state, crossHoldMoveCount)
       previous = exit
+      requiredExit = undefined
     }
   }
 
-  // If an exit is still outstanding at the section boundary, do not silently
-  // invent a transition. The current repertoire/section length must allow it.
-  if (requiredExit?.length && moves.length >= phraseCount - 1) {
-    const exits = compatibleMoves(requiredExit, state)
-    if (exits.length && moves.length < phraseCount) {
-      const exit = exits[Math.floor(Math.random() * exits.length)]
-      moves.push(exit)
-      state = exit.exitState ?? []
-    }
-  }
-
-  // Fill any spare phrases with compatible moves, respecting required exits.
-  while (moves.length < phraseCount - 1) {
-    const source = requiredExit?.length ? requiredExit : middlePool
-    const candidates = requireCandidates(compatibleMoves(source, state), state)
-    const next: Move = requiredExit?.length
-      ? candidates[Math.floor(Math.random() * candidates.length)]
-      : pickMove(candidates, previous)
-    moves.push(next)
-    state = next.exitState ?? []
-    previous = next
-    requiredExit = requiredExit?.length ? undefined : next.exitOptions
-  }
-
-  // Leave releases the connection before the shine section.
+  // Leave releases the connection before the shine section. If a cross hold
+  // remains and no recovery slot exists, don't silently treat it as straight.
   if (moves.length < phraseCount && phraseCount > 1) {
     const leaveMove = asStatefulMove(leave, state)
     if (canMoveToState(state, leaveMove.exitState ?? [], leaveMove)) {

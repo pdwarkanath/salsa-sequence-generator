@@ -143,15 +143,17 @@ export const baseMoves: BaseMove[] = [
     id: 'walkthrough',
     name: 'Walkthrough',
     category: 'partner',
-    // Hand-down only; one hand connection. Straight and crossed options.
-    variations: variations(...oneHandDownVariationIds),
+    // Supports every partner variation in the current catalogue, including
+    // one-hand up/down and two-hand-up variations.
+    variations: variations(...allPartnerVariationIds),
   },
   {
     id: 'inside-turn',
     name: 'Inside turn',
     category: 'partner',
-    // Hand-down only; one hand connection. Straight and crossed options.
-    variations: variations(...oneHandDownVariationIds),
+    // Supports every partner variation in the current catalogue, including
+    // one-hand up/down and two-hand-up variations.
+    variations: variations(...allPartnerVariationIds),
   },
   {
     id: 'comb',
@@ -220,6 +222,19 @@ for (const variationId of twoHandVariations) {
     ...(variationId === 'up_both_straight'
       ? [getMove('flick-exit', 'down_ll_fr')]
       : []),
+  ]
+}
+
+// Walkthrough and Inside turn also need an immediate exit when performed
+// with both hands. Each can resolve with its specified follower turn or Flick.
+for (const variationId of twoHandVariations) {
+  getMove('inside-turn', variationId).exitOptions = [
+    getMove('follower-right-turn', variationId),
+    getMove('flick-exit', 'down_lr_fl'),
+  ]
+  getMove('walkthrough', variationId).exitOptions = [
+    getMove('follower-left-turn', variationId),
+    getMove('flick-exit', 'down_ll_fr'),
   ]
 }
 
