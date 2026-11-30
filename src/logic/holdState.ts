@@ -25,9 +25,9 @@ export function stateFromVariation(move: Move, entryState: HoldState = []): Hold
   // Leave releases the partner connection before the shine section.
   if (move.baseMove.id === 'leave') return []
 
-  // Comb exits a one-hand cross hold and restores the full two-hand,
-  // straight, hands-down hold.
-  if (move.baseMove.id === 'comb' && isCrossHoldState(entryState)) {
+  // Comb and Sombrero both exit a one-hand cross hold and restore the full
+  // two-hand, straight, hands-down hold. Sombrero's choreography is not modelled.
+  if (['comb', 'sombrero'].includes(move.baseMove.id) && isCrossHoldState(entryState)) {
     return START_HOLD
   }
 
@@ -87,7 +87,7 @@ function isSameCrossConnection(a: HoldState, b: HoldState): boolean {
  *   leader/follower straight turns.
  * - An existing cross hold can only be preserved with the exact same pairing;
  *   cross-to-cross swaps are deliberately not modelled.
- * - Comb restores both hands in the straight, hands-down position.
+ * - Comb and Sombrero restore both hands in the straight, hands-down position.
  *
  * This is deliberately conservative. Add explicit move transition rules as
  * more choreography mechanics are confirmed.
@@ -203,9 +203,9 @@ export function canMoveToState(
     return true
   }
 
-  // Comb exits a one-hand cross hold and restores both hands in the
-  // straight, hands-down position.
-  if (move.baseMove.id === 'comb' && isCrossHoldState(current)) {
+  // Comb and Sombrero exit a one-hand cross hold and restore both hands in
+  // the straight, hands-down position.
+  if (['comb', 'sombrero'].includes(move.baseMove.id) && isCrossHoldState(current)) {
     return statesEqual(next, START_HOLD)
   }
 

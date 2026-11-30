@@ -1,9 +1,9 @@
 import type { GeneratedSection } from '../types/dance'
 import { getMoves } from '../data/moves'
-import { START_HOLD } from './holdState'
 import { roundToPhrase } from './phrases'
 import { buildPartnerSequence } from './partnerSequence'
 import { buildShines } from './shineSequence'
+import { START_HOLD } from './holdState'
 
 /** Compose partner-work and shine blocks into a rough song arrangement. */
 export function generateSong(durationMinutes: number, bpm: number): GeneratedSection[] {

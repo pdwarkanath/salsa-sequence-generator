@@ -71,7 +71,7 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
 
     // A cross hold may be continued, but never by changing its exact hand
     // pairing. Once three moves have been danced in that same cross hold,
-    // only a move that leaves the cross hold (currently Comb) is permitted.
+    // only a move that leaves the cross hold (Comb or Sombrero) is permitted.
     if (!resolvingExit && crossHoldMoveCount >= 3) {
       candidates = candidates.filter((move) => !isCrossHoldState(move.exitState ?? []))
     }
@@ -103,7 +103,7 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
     crossHoldMoveCount = updateCrossHoldCount(previousState, state, crossHoldMoveCount)
     previous = next
 
-    // Comb is an optional recovery while the cross-hold limit has not been
+    // Comb or Sombrero is an optional recovery while the cross-hold limit has not been
     // reached. Other move exits (notably two-hand turn exits) remain mandatory.
     requiredExit = resolvingExit || isCrossHoldState(state)
       ? undefined
@@ -111,18 +111,21 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
   }
 
   // If the section has room, recover from a cross hold before leaving partner
-  // work. This also guarantees the three-move limit at the section boundary.
+  // work. Comb and Sombrero are interchangeable state exits here; their
+  // choreography is intentionally outside the generator's model.
   if (isCrossHoldState(state) && moves.length < phraseCount - 1) {
-    const combCandidates = compatibleMoves(
-      middlePool.filter((move) => move.baseMove.id === 'comb'),
+    const recoveryCandidates = compatibleMoves(
+      middlePool.filter((move) =>
+        ['comb', 'sombrero'].includes(move.baseMove.id),
+      ),
       state,
     )
-    if (combCandidates.length) {
-      const comb = combCandidates[0]
-      moves.push(comb)
-      state = comb.exitState ?? []
+    if (recoveryCandidates.length) {
+      const recovery = recoveryCandidates[Math.floor(Math.random() * recoveryCandidates.length)]
+      moves.push(recovery)
+      state = recovery.exitState ?? []
       crossHoldMoveCount = 0
-      previous = comb
+      previous = recovery
     }
   }
 

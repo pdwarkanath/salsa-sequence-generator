@@ -159,7 +159,18 @@ export const baseMoves: BaseMove[] = [
     id: 'comb',
     name: 'Comb',
     category: 'partner',
-    // Only to get out of cross hold 
+    // Exit from a one-hand cross hold.
+    variations: variations(
+      'down_ll_fl',
+      'down_lr_fr',
+    ),
+  },
+  {
+    id: 'sombrero',
+    name: 'Sombrero',
+    category: 'partner',
+    // Alternative exit from a one-hand cross hold. Its exact choreography
+    // is intentionally not modelled; it has the same state transition as Comb.
     variations: variations(
       'down_ll_fl',
       'down_lr_fr',
@@ -242,7 +253,7 @@ for (const variationId of twoHandVariations) {
 // variations (LL-FR and LR-FL) retain a straight hold and need no Comb. This
 // applies to Walkthrough, Cross-body lead, and Inside turn alike.
 for (const baseMove of baseMoves) {
-  if (baseMove.category !== 'partner' || baseMove.id === 'comb') continue
+  if (baseMove.category !== 'partner' || ['comb', 'sombrero'].includes(baseMove.id)) continue
 
   for (const moveVariation of baseMove.variations) {
     const isCrossConnection =
@@ -251,7 +262,13 @@ for (const baseMove of baseMoves) {
 
     if (moveVariation.handPosition === 'down' && isCrossConnection) {
       const comb = moveByKey.get(`comb:${moveVariation.id}`)
-      if (comb) getMove(baseMove.id, moveVariation.id).exitOptions = [comb]
+      const sombrero = moveByKey.get(`sombrero:${moveVariation.id}`)
+      if (comb || sombrero) {
+        getMove(baseMove.id, moveVariation.id).exitOptions = [
+          ...(comb ? [comb] : []),
+          ...(sombrero ? [sombrero] : []),
+        ]
+      }
     }
   }
 }
