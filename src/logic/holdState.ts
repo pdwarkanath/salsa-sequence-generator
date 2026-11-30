@@ -105,6 +105,27 @@ export function canMoveToState(
   // Leave releases the partner connection for shines.
   if (move.baseMove.id === 'leave') return current.length > 0 && next.length === 0
 
+  // Present and Cumbia are deliberately simple: both use only the hand-down
+  // LL-FR connection. Present may release the other hand from the initial
+  // two-hand straight hold; Cumbia repeats that same one-hand connection.
+  if (['present', 'cumbia'].includes(move.baseMove.id)) {
+    const isLlFrDown = (state: HoldState) =>
+      state.length === 1 &&
+      state[0].leaderHand === 'left' &&
+      state[0].followerHand === 'right' &&
+      state[0].position === 'down'
+    const startsWithLlFr = current.some((connection) =>
+      connection.leaderHand === 'left' &&
+      connection.followerHand === 'right' &&
+      connection.position === 'down',
+    )
+
+    if (move.baseMove.id === 'present') {
+      return startsWithLlFr && isLlFrDown(next)
+    }
+    return isLlFrDown(current) && isLlFrDown(next)
+  }
+
   // Shine steps are only valid while disconnected.
   if (move.baseMove.category === 'shine') return current.length === 0 && next.length === 0
 

@@ -177,6 +177,20 @@ export const baseMoves: BaseMove[] = [
     ),
   },
   {
+    id: 'present',
+    name: 'Present',
+    category: 'partner',
+    // Present is always performed in the hand-down LL-FR hold.
+    variations: variations('down_ll_fr'),
+  },
+  {
+    id: 'cumbia',
+    name: 'Cumbia',
+    category: 'partner',
+    // Cumbia is only generated as a follow-up to Present, in LL-FR.
+    variations: variations('down_ll_fr'),
+  },
+  {
     id: 'leave',
     name: 'Leave (to shines)',
     category: 'partner',

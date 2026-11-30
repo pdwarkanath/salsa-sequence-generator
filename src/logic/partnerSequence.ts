@@ -41,6 +41,7 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
   let state: HoldState = []
   let previous: Move | undefined
   let requiredExit: Move[] | undefined
+  let requiredCumbiaCount = 0
   let crossHoldMoveCount = 0
 
   const forwardBasic = partnerPool.find((move) => move.baseMove.id === 'forward-basic')
@@ -61,12 +62,18 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
   // Leave the final phrase for the transition into shines. Forward basic is
   // allowed in the middle too, but only where its two-hand straight hold fits.
   const middlePool = partnerPool.filter((move) =>
-    !['leave', 'flick-exit'].includes(move.baseMove.id),
+    !['leave', 'flick-exit', 'cumbia'].includes(move.baseMove.id),
   )
+  const cumbia = partnerPool.find((move) => move.baseMove.id === 'cumbia')
 
   while (moves.length < Math.max(1, phraseCount - 1)) {
     const resolvingExit = Boolean(requiredExit?.length)
-    const source = resolvingExit ? requiredExit! : middlePool
+    const resolvingCumbia = requiredCumbiaCount > 0
+    const source = resolvingExit
+      ? requiredExit!
+      : resolvingCumbia
+        ? (cumbia ? [cumbia] : [])
+        : middlePool
     let candidates = compatibleMoves(source, state)
 
     // A cross hold may be continued, but never by changing its exact hand
@@ -79,23 +86,47 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
     // If a cross hold would leave too little room for both recovery and Leave,
     // don't select a move that continues/enters that cross hold.
     const slotsAfterThisMove = phraseCount - (moves.length + 1)
-    if (!resolvingExit && slotsAfterThisMove < 2) {
+    if (!resolvingExit && !resolvingCumbia && slotsAfterThisMove < 2) {
       candidates = candidates.filter((move) =>
         !isCrossHoldState(move.exitState ?? []) && !move.exitOptions?.length,
       )
     }
 
-    if (!resolvingExit && previous) {
+    // Present must be followed by at least one Cumbia, so only offer it when
+    // there is room for the Cumbia and the final Leave move.
+    if (!resolvingExit && !resolvingCumbia && slotsAfterThisMove < 2) {
+      candidates = candidates.filter((move) => move.baseMove.id !== 'present')
+    }
+
+    if (!resolvingExit && !resolvingCumbia && previous) {
       const withoutRepeat = candidates.filter(
         (move) => move.baseMove.id !== previous?.baseMove.id,
       )
       if (withoutRepeat.length) candidates = withoutRepeat
     }
 
+    // Near the end of a partner section, there may be no optional move that
+    // both fits the current hold and leaves enough room for its own mandatory
+    // exit before Leave. In that case, finish the section from the current
+    // connected hold instead of failing generation. Never skip a genuinely
+    // required turn/Flick exit or a pending Cumbia.
+    if (!candidates.length && !resolvingExit && !resolvingCumbia) {
+      break
+    }
+
     candidates = requireCandidates(candidates, state)
-    const next: Move = resolvingExit
+    const next: Move = resolvingExit || resolvingCumbia
       ? candidates[Math.floor(Math.random() * candidates.length)]
       : pickMove(candidates, previous)
+
+    // Pick a run of 1–3 Cumbias after Present, bounded by the phrases still
+    // available before the reserved Leave move.
+    if (next.baseMove.id === 'present') {
+      const cumbiaSlotsAvailable = Math.max(1, slotsAfterThisMove - 1)
+      requiredCumbiaCount = 1 + Math.floor(Math.random() * Math.min(3, cumbiaSlotsAvailable))
+    } else if (next.baseMove.id === 'cumbia') {
+      requiredCumbiaCount -= 1
+    }
 
     const previousState = state
     moves.push(next)
@@ -105,7 +136,7 @@ export function buildPartnerSequence(beats: number, partnerPool: Move[]): Partne
 
     // Comb or Sombrero is an optional recovery while the cross-hold limit has not been
     // reached. Other move exits (notably two-hand turn exits) remain mandatory.
-    requiredExit = resolvingExit || isCrossHoldState(state)
+    requiredExit = resolvingExit || resolvingCumbia || isCrossHoldState(state)
       ? undefined
       : next.exitOptions
   }
