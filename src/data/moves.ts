@@ -87,7 +87,7 @@ const shineNames = [
   'Tres tres',
   'Rock step',
   'Boogaloo',
-  'Two heel',
+  'Toe heel',
 ]
 
 export const baseMoves: BaseMove[] = [
