@@ -91,3 +91,50 @@ input[type='range'] { width: 100%; accent-color: var(--lime); cursor: pointer; }
   .panel-note { max-width: 125px; text-align: right; line-height: 1.5; }
   .footer-note { flex-direction: column; }
 }
+
+/* Compact leader-hand notation */
+.move-main-row { justify-content: flex-start; flex-wrap: wrap; gap: 8px 12px; }
+.move-name { font-size: 14px; font-weight: 700; line-height: 1.35; }
+.move-notation {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 48px; padding: 3px 8px; border: 1px solid rgba(245,242,235,.2);
+  border-radius: 6px; color: #f5f2eb; background: rgba(245,242,235,.06);
+  font: 500 11px 'DM Mono', monospace; letter-spacing: .04em; white-space: nowrap;
+}
+.move-line { min-height: 44px; }
+.move-content { display: flex; align-items: center; }
+.move-main-row { width: 100%; }
+
+@media (max-width: 620px) {
+  .move-line { gap: 9px; padding: 10px 0; }
+  .move-main-row { align-items: flex-start; gap: 6px 9px; }
+  .move-name { font-size: 13px; }
+}
+
+@page { size: auto; margin: 14mm; }
+@media print {
+  :root { color: #111; background: #fff; }
+  body { min-width: 0; background: #fff; color: #111; }
+  .app-shell { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .hero, .generator-panel, .footer-note { display: none !important; }
+  .results { margin: 0; }
+  .results-heading { margin: 0 0 12px; }
+  .results-heading h2 { color: #111; font-size: 18px; }
+  .results-heading .eyebrow { color: #444; }
+  .result-count, .result-count strong { color: #333; }
+  .timeline { display: block; }
+  .section-card {
+    overflow: visible; margin: 0 0 12px; border: 1px solid #bbb;
+    border-radius: 0; background: #fff; color: #111;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .section-card.partner, .section-card.shine { border-left: 3px solid #555; }
+  .section-heading { padding: 9px 12px 7px; border-bottom: 1px solid #ccc; }
+  .section-heading .eyebrow, .section-meta span { color: #555; }
+  .section-heading h2, .shine .section-heading h2,
+  .section-meta strong, .move-name { color: #111; }
+  .move-list { padding: 2px 12px 5px; }
+  .move-line { min-height: 0; padding: 6px 0; border-bottom: 1px solid #e5e5e5; }
+  .move-number { background: #eee; color: #333; }
+  .move-notation { border-color: #999; background: #fff; color: #111; }
+}
