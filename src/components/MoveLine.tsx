@@ -1,38 +1,47 @@
-import { useState } from 'react'
 import type { Move } from '../types/dance'
-import { describeState } from '../logic/holdState'
 
 type Props = { move: Move; index: number }
 
+function getEntryNotation(move: Move): string | null {
+  const { handPosition, handConnection } = move.moveVariation
+
+  if (move.baseMove.category === 'shine') {
+    return move.moveVariation.id === 'solo' ? null : move.moveVariation.name
+  }
+  if (handConnection === 'none' || handPosition === 'none') return null
+
+  const position = handPosition === 'up' ? '↑' : '↓'
+
+  if (handConnection === 'both_straight' || handConnection === 'both_cross') {
+    // These two-hand turn finishes have crossed physical hands even when the
+    // connection pairing is labelled both_straight in the state model.
+    const crossedTurnMoves = [
+      'follower-right-turn',
+      'follower-left-turn',
+      'walkthrough',
+      'inside-turn',
+    ]
+    const crossed = handConnection === 'both_cross' ||
+      (handPosition === 'up' && crossedTurnMoves.includes(move.baseMove.id))
+    return `2H ${position} ${crossed ? 'XX' : 'S'}`
+  }
+
+  const leaderHand = handConnection.startsWith('ll_') ? 'L' : 'R'
+  const hold = ['ll_fl', 'lr_fr'].includes(handConnection) ? 'X' : 'S'
+  return `${leaderHand} ${position} ${hold}`
+}
+
 export function MoveLine({ move, index }: Props) {
-  const [expanded, setExpanded] = useState(false)
-  const variation = move.moveVariation
-  const connection = variation.handConnection === 'none'
-    ? 'No hand connection'
-    : variation.handConnection.replace('_', ' / ').toUpperCase()
+  const notation = getEntryNotation(move)
 
   return (
     <li className="move-line">
       <span className="move-number">{index + 1}</span>
       <div className="move-content">
         <div className="move-main-row">
-          <span className="move-copy">
-            <strong>{move.baseMove.name}</strong>
-            {variation.handPosition !== 'none' && <small>Hand {variation.handPosition}</small>}
-          </span>
-          <button className="expand-button" type="button" aria-expanded={expanded}
-            onClick={() => setExpanded(value => !value)}>
-            {expanded ? 'Hide details −' : 'Details +'}
-          </button>
+          <strong className="move-name">{move.baseMove.name}</strong>
+          {notation && <span className="move-notation">{notation}</span>}
         </div>
-        {expanded && (
-          <div className="move-details">
-            <span>{connection}</span>
-            {move.entryState && <span>Starting hold: {describeState(move.entryState)}</span>}
-            {move.exitState && <span>Ending hold: {describeState(move.exitState)}</span>}
-            {move.exitOptions?.length ? <span>Known follow-up: {move.exitOptions.map(option => option.baseMove.name).join(' or ')}</span> : null}
-          </div>
-        )}
       </div>
     </li>
   )
