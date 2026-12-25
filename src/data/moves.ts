@@ -13,10 +13,6 @@ const connectionDefinitions = [
   { id: 'both_cross', label: 'Both hands – crossed' },
 ] as const
 
-// Possible partner variations:
-// - One-hand connections can be hand-up or hand-down.
-// - Two-hand connections are hand-up only; hand-down would require the hands
-//   to pass through the partner.
 const oneHandConnections = connectionDefinitions.filter(
   ({ id }) => id !== 'both_straight' && id !== 'both_cross',
 )
@@ -48,8 +44,6 @@ const soloVariation: MoveVariation = {
   handConnection: 'none',
 }
 
-// Forward basic is the confirmed exception that starts in a two-hand,
- // straight, hands-down hold. Turns/CBL/walkthrough do not use this variation.
 const forwardBasicVariation: MoveVariation = {
   id: 'down_both_straight',
   name: 'Hand down · Both hands – straight',
@@ -71,15 +65,19 @@ const variation = (id: string): MoveVariation => {
 
 const variations = (...ids: string[]) => ids.map(variation)
 const allPartnerVariationIds = partnerVariations.map(({ id }) => id)
-// These are the four one-hand, hand-down positions. The first two are
-// straight/open connections; the latter two are crossed connections.
-// Keep this explicit so these moves never accidentally gain two-hand holds.
 const oneHandDownVariationIds = [
-  'down_ll_fr', // straight: leader left – follower right
-  'down_lr_fl', // straight: leader right – follower left
-  'down_ll_fl', // cross: leader left – follower left
-  'down_lr_fr', // cross: leader right – follower right
+  'down_ll_fr',
+  'down_lr_fl',
+  'down_ll_fl',
+  'down_lr_fr',
 ]
+
+const shineVariation = (id: string, name: string): MoveVariation => ({
+  id,
+  name,
+  handPosition: 'none',
+  handConnection: 'none',
+})
 
 const shineNames = [
   'In-place basic',
@@ -89,6 +87,7 @@ const shineNames = [
   'Tres tres',
   'Rock step',
   'Boogaloo',
+  'Two heel',
 ]
 
 export const baseMoves: BaseMove[] = [
@@ -114,7 +113,6 @@ export const baseMoves: BaseMove[] = [
     id: 'leader-right-turn',
     name: 'Leader right turn',
     category: 'partner',
-    // Two-hand leader turns are not part of the current repertoire.
     variations: variations(
       ...partnerVariations
         .filter(({ handConnection }) => !handConnection.startsWith('both_'))
@@ -125,7 +123,6 @@ export const baseMoves: BaseMove[] = [
     id: 'leader-left-turn',
     name: 'Leader left turn',
     category: 'partner',
-    // Two-hand leader turns are not part of the current repertoire.
     variations: variations(
       ...partnerVariations
         .filter(({ handConnection }) => !handConnection.startsWith('both_'))
@@ -136,58 +133,48 @@ export const baseMoves: BaseMove[] = [
     id: 'cross-body-lead',
     name: 'Cross-body lead',
     category: 'partner',
-    // Hand-down only; one hand connection. Straight and crossed options.
     variations: variations(...oneHandDownVariationIds),
   },
   {
     id: 'walkthrough',
     name: 'Walkthrough',
     category: 'partner',
-    // Supports every partner variation in the current catalogue, including
-    // one-hand up/down and two-hand-up variations.
     variations: variations(...allPartnerVariationIds),
   },
   {
     id: 'inside-turn',
     name: 'Inside turn',
     category: 'partner',
-    // Supports every partner variation in the current catalogue, including
-    // one-hand up/down and two-hand-up variations.
+    variations: variations(...allPartnerVariationIds),
+  },
+  {
+    id: 'outside-turn',
+    name: 'Outside turn',
+    category: 'partner',
     variations: variations(...allPartnerVariationIds),
   },
   {
     id: 'comb',
     name: 'Comb',
     category: 'partner',
-    // Exit from a one-hand cross hold.
-    variations: variations(
-      'down_ll_fl',
-      'down_lr_fr',
-    ),
+    variations: variations('down_ll_fl', 'down_lr_fr'),
   },
   {
     id: 'sombrero',
     name: 'Sombrero',
     category: 'partner',
-    // Alternative exit from a one-hand cross hold. Its exact choreography
-    // is intentionally not modelled; it has the same state transition as Comb.
-    variations: variations(
-      'down_ll_fl',
-      'down_lr_fr',
-    ),
+    variations: variations('down_ll_fl', 'down_lr_fr'),
   },
   {
     id: 'present',
     name: 'Present',
     category: 'partner',
-    // Present is always performed in the hand-down LL-FR hold.
     variations: variations('down_ll_fr'),
   },
   {
     id: 'cumbia',
     name: 'Cumbia',
     category: 'partner',
-    // Cumbia is only generated as a follow-up to Present, in LL-FR.
     variations: variations('down_ll_fr'),
   },
   {
@@ -208,9 +195,18 @@ export const baseMoves: BaseMove[] = [
     category: 'shine' as const,
     variations: [soloVariation],
   })),
+  {
+    id: 'cross-over',
+    name: 'Cross over',
+    category: 'shine',
+    variations: [
+      shineVariation('cross-over-forward', 'Forward'),
+      shineVariation('cross-over-back', 'Back'),
+      shineVariation('cross-over-half-and-half', 'Half & Half'),
+    ],
+  },
 ]
 
-// Build one concrete Move for each BaseMove × allowed MoveVariation pair.
 const moveByKey = new Map<string, Move>()
 
 for (const baseMove of baseMoves) {
@@ -228,12 +224,7 @@ const getMove = (baseMoveId: string, variationId: string): Move => {
   return move
 }
 
-// Known two-hand follower-turn exits: resolve the awkward finish with either
-// the opposite-side follower turn or the flick. Other exits remain unspecified.
-const twoHandVariations = [
-  'up_both_straight',
-  'up_both_cross',
-]
+const twoHandVariations = ['up_both_straight', 'up_both_cross']
 
 for (const variationId of twoHandVariations) {
   getMove('follower-right-turn', variationId).exitOptions = [
@@ -250,8 +241,6 @@ for (const variationId of twoHandVariations) {
   ]
 }
 
-// Walkthrough and Inside turn also need an immediate exit when performed
-// with both hands. Each can resolve with its specified follower turn or Flick.
 for (const variationId of twoHandVariations) {
   getMove('inside-turn', variationId).exitOptions = [
     getMove('follower-right-turn', variationId),
@@ -263,9 +252,6 @@ for (const variationId of twoHandVariations) {
   ]
 }
 
-// Comb is an exit only for crossed one-hand variations. The straight/open
-// variations (LL-FR and LR-FL) retain a straight hold and need no Comb. This
-// applies to Walkthrough, Cross-body lead, and Inside turn alike.
 for (const baseMove of baseMoves) {
   if (baseMove.category !== 'partner' || ['comb', 'sombrero'].includes(baseMove.id)) continue
 
@@ -287,7 +273,6 @@ for (const baseMove of baseMoves) {
   }
 }
 
-// Concrete Move records are generated on demand; no separate moves list is maintained.
 export const getMoves = (): Move[] => [...moveByKey.values()]
 
 export const getBaseMove = (id: string): BaseMove | undefined =>
@@ -300,7 +285,6 @@ export const getMovesForBaseMove = (baseMoveId: string): Move[] =>
       baseMove.variations.map((moveVariation) => ({
         baseMove,
         moveVariation,
-        // Exit options are attached below in the catalogue initialisation.
         exitOptions: moveByKey.get(`${baseMove.id}:${moveVariation.id}`)?.exitOptions,
       })),
     )
